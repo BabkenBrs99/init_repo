@@ -1,3 +1,5 @@
+seed: 42
+
 files:
   interactions: data/interactions.csv
   item_asset: data/item_asset.csv

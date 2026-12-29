@@ -15,23 +15,26 @@ def main(cfg: DictConfig):
     print("[LOAD DATA] Start loading data...")
     load_data()
 
-    print("[PREPROCESING DATA] Start preprocessing Dataset...")
+    print("[PREPROCESSING DATA] Start preprocessing Dataset...")
     preproc = PreprocessData(cfg["files"]["interactions"])
     dataset = preproc.get_data()
 
-    print("[SPLIT DATA] Deviding into train and test Dataset...")
-    train_dataset, test_usr_item = preproc.train_test_split(dataset)
+    print("[SPLIT DATA] Dividing into train and test Dataset...")
+    train_dataset, test_usr_item = preproc.train_test_split(
+        dataset, random_state=cfg["seed"]
+    )
 
     print("[TRAIN IALS] Start training IALS model...")
     model_ials = IALS(
         emb_size=cfg["ials_params"]["emb_size"],
         reg_coef=cfg["ials_params"]["reg_coef"],
         n_iter=cfg["ials_params"]["n_iter"],
+        random_state=cfg["seed"],
     )
-    users_emb, items_emb = model_ials.fit(train_dataset)
+    model_ials.fit(train_dataset)
 
     print("[TRAIN RANDOM] Start training random model...")
-    model_rand = RandomModel()
+    model_rand = RandomModel(random_state=cfg["seed"])
     model_rand.fit(train_dataset)
 
     print("[RECOMMEND IALS] Start recommend items using IALS model...")

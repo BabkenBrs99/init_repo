@@ -1,4 +1,6 @@
-""""Module for getting and preprocessing data."""
+"""Module for getting and preprocessing data."""
+
+from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -47,13 +49,17 @@ class PreprocessData:
         return self.dataset
 
     def train_test_split(
-        self, dataset: sp.csr_matrix, train_size: float = 0.8
+        self,
+        dataset: sp.csr_matrix,
+        train_size: float = 0.8,
+        random_state: Optional[int] = None,
     ) -> tuple[sp.csr_matrix, dict[int, NDArray[np.int_]]]:
         """Split our data to train and test parts.
 
         Args:
             dataset: sparse matrix of user-item interaction
             train_size: share of training part in dataset
+            random_state: seed for reproducible splitting
 
         Returns:
             Tuple with 2 objects in it:
@@ -75,25 +81,27 @@ class PreprocessData:
                 }
             )
         """
+        rng = np.random.default_rng(random_state)
         self.train_dataset = dataset.toarray()
 
         self.train_usr_item = {}
         self.test_usr_item = {}
         for user in range(self.train_dataset.shape[0]):
-            user_items = np.where(self.train_dataset[user] == 1.0)[0]
-            if len(user_items) == 1:
-                self.train_usr_item[user] = []
+            user_items = np.where(self.train_dataset[user] > 0)[0]
+            num_of_items = len(user_items)
+            if num_of_items == 1:
+                self.train_usr_item[user] = np.array([], dtype=user_items.dtype)
                 self.test_usr_item[user] = user_items
             else:
-                num_of_items = len(user_items)
-                self.train_usr_item[user] = np.random.choice(
+                self.train_usr_item[user] = rng.choice(
                     user_items, int(train_size * num_of_items), replace=False
                 )
                 self.test_usr_item[user] = np.setdiff1d(
                     user_items, self.train_usr_item[user]
                 )
 
-                self.train_dataset[user][self.test_usr_item[user]] = 0.0
+            # Test items must not stay in the training matrix.
+            self.train_dataset[user][self.test_usr_item[user]] = 0.0
 
         self.train_dataset = sp.csr_matrix(self.train_dataset)
 

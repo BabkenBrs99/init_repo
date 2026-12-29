@@ -1,5 +1,7 @@
 """This module saves different models."""
 
+from typing import Optional
+
 import implicit
 import numpy as np
 from numpy.typing import NDArray
@@ -13,6 +15,16 @@ class RandomModel:
     This model randomly choose new never-seen items for user.
     """
 
+    def __init__(self, n_recs: int = 10, random_state: Optional[int] = None) -> None:
+        """Initializes the instance of random model.
+
+        Args:
+            n_recs: number of items to recommend for each user
+            random_state: seed for reproducible recommendations
+        """
+        self.n_recs = n_recs
+        self.rng = np.random.default_rng(random_state)
+
     def fit(self, train_dataset: sp.csr_matrix) -> None:
         """Train model.
 
@@ -21,11 +33,16 @@ class RandomModel:
         """
         self.train_dataset = train_dataset.toarray()
         self.num_of_users = train_dataset.shape[0]
-        self.recommends: list[NDArray] = [None for i in range(self.num_of_users)]  # type: ignore
+        self.recommends: list[NDArray] = []
 
         for user in tqdm(range(self.num_of_users)):
-            self.recommends[user] = np.random.choice(  # type: ignore
-                np.where(self.train_dataset[user] != 1.0)[0], 10
+            unseen_items = np.where(self.train_dataset[user] == 0)[0]
+            self.recommends.append(
+                self.rng.choice(
+                    unseen_items,
+                    min(self.n_recs, len(unseen_items)),
+                    replace=False,
+                )
             )
 
     def predict(self) -> list[NDArray]:
@@ -45,7 +62,12 @@ class IALS:
     """
 
     def __init__(
-        self, emb_size: int = 100, reg_coef: float = 0.1, n_iter: int = 15
+        self,
+        emb_size: int = 100,
+        reg_coef: float = 0.1,
+        n_iter: int = 15,
+        n_recs: int = 10,
+        random_state: Optional[int] = None,
     ) -> None:
         """Initializes the instance of IALS model.
 
@@ -53,14 +75,20 @@ class IALS:
             emb_size: size of user and item embeddings
             reg_coef: regularization coefficient
             n_iter: number of iterations
+            n_recs: number of items to recommend for each user
+            random_state: seed for reproducible training
         """
+        self.n_recs = n_recs
         self.model = implicit.als.AlternatingLeastSquares(
-            factors=emb_size, regularization=reg_coef, iterations=n_iter
+            factors=emb_size,
+            regularization=reg_coef,
+            iterations=n_iter,
+            random_state=random_state,
         )
 
     def fit(
         self, train_dataset: sp.csr_matrix
-    ) -> tuple[NDArray[np.float_], NDArray[np.float_]]:
+    ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """Train model.
 
         Args:
@@ -77,10 +105,12 @@ class IALS:
         Returns:
             recommends: list of recommendations for users
         """
-        recommends: list[NDArray] = [None for i in range(self.train_dataset.shape[0])]  # type: ignore
-        for user in range(self.train_dataset.shape[0]):
-            recommends[user] = self.model.recommend(
-                user, self.train_dataset[user], filter_already_liked_items=True
-            )[0]
+        user_ids = np.arange(self.train_dataset.shape[0])
+        item_ids, _ = self.model.recommend(
+            user_ids,
+            self.train_dataset,
+            N=self.n_recs,
+            filter_already_liked_items=True,
+        )
 
-        return recommends
+        return list(item_ids)

@@ -18,7 +18,7 @@ class Map10:
         recommendations: list[NDArray[np.int_]],
         real_test: dict[int, NDArray[np.int_]],
     ) -> None:
-        """Initialiazes the instance for calcuflating Mean Average Precision at 10.
+        """Initializes the instance for calculating Mean Average Precision at 10.
 
         Args:
             recommendations: A list which contain recommendations for users
@@ -66,13 +66,14 @@ class Map10:
 
             0.456
         """
-        cnt = 0
+        if len(user_real) == 0:
+            return 0.0
+
         sum_prec_k = 0.0
-        for k in range(1, k_first + 1):
+        for k in range(1, min(k_first, len(user_recommend)) + 1):
             if user_recommend[k - 1] in user_real:
-                cnt += 1
                 sum_prec_k += self.precision_k(k, user_recommend[:k], user_real)
-        return sum_prec_k / max(cnt, 1.0)
+        return sum_prec_k / min(k_first, len(user_real))
 
     def calculate_map_10(self):
         """Calculate Mean Average Precision at 10."""
